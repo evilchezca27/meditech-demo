@@ -7,18 +7,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const demoRoleLabels = {
     administrator: 'Administrador · Adm. / Finanzas',
     operator: 'Operador · Almacén',
+    logistics: 'Logística · Recojo y Lavado',
     chief: 'Jefatura'
   };
 
   let currentRole = 'operator';
   try {
-    currentRole = sessionStorage.getItem('meditech-demo-role') || 'operator';
+    currentRole = sessionStorage.getItem('meditech-demo-role') || localStorage.getItem('meditech-demo-role') || 'operator';
   } catch (e) {
     currentRole = 'operator';
   }
-  if (!['administrator', 'operator', 'chief'].includes(currentRole)) currentRole = 'operator';
-  const canOperate = currentRole === 'operator';
-  const canManageCatalogs = currentRole !== 'chief';
+  if (!['administrator', 'operator', 'logistics', 'chief'].includes(currentRole)) currentRole = 'operator';
+  const isLogistics = currentRole === 'logistics';
+  const canOperate = currentRole === 'operator' || isLogistics;
+  const canManageCatalogs = currentRole !== 'chief' && !isLogistics;
 
   const activeRoleBadge = document.getElementById('active-role');
   const btnNewPickup = document.getElementById('new-pickup-button');
@@ -28,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCancel = document.getElementById('cancel-dialog');
   const linkedOrderSelect = document.getElementById('linked-order');
   const driverSelect = document.getElementById('driver-select');
+  const washCarrierSelect = document.getElementById('wash-carrier-select');
   const pickupsBody = document.getElementById('pickups-body');
   const emptyState = document.getElementById('empty-state');
   const recordCount = document.getElementById('record-count');
@@ -50,7 +53,17 @@ document.addEventListener('DOMContentLoaded', () => {
     activeRoleBadge.textContent = `${demoRoleLabels[currentRole]} · demo`;
   }
   if (btnNewPickup) {
-    btnNewPickup.hidden = !canOperate;
+    btnNewPickup.hidden = !canOperate || isLogistics;
+  }
+
+  // Si es rol Logística, ocultar los demás módulos y catálogos en el menú lateral
+  if (isLogistics) {
+    document.querySelectorAll('.sidebar .nav-link').forEach((link) => {
+      if (!link.classList.contains('active')) link.hidden = true;
+    });
+    document.querySelectorAll('.sidebar .sidebar-label').forEach((lbl) => {
+      lbl.hidden = true;
+    });
   }
 
   let pickups = [];
@@ -88,6 +101,13 @@ document.addEventListener('DOMContentLoaded', () => {
     driverSelect.replaceChildren(new Option('Asignar después / Seleccionar conductor', ''));
     drivers.forEach((d) => driverSelect.add(new Option(d, d)));
     if (currentDriver && drivers.includes(currentDriver)) driverSelect.value = currentDriver;
+
+    if (washCarrierSelect) {
+      const currCarrier = washCarrierSelect.value;
+      washCarrierSelect.replaceChildren(new Option('Seleccionar personal', ''));
+      drivers.forEach((d) => washCarrierSelect.add(new Option(d, d)));
+      if (currCarrier && drivers.includes(currCarrier)) washCarrierSelect.value = currCarrier;
+    }
 
     if (institutionForm) institutionForm.hidden = !canManageCatalogs;
     const instFormPeople = document.getElementById('instrumentist-form');
@@ -428,6 +448,8 @@ document.addEventListener('DOMContentLoaded', () => {
         washingStatus: 'No aplica',
         sentToWashDate: '',
         returnedFromWashDate: '',
+        washCarrier: '',
+        washReceiver: '',
         pickupDate: '',
         pickupTime: '',
         notes: '',
@@ -475,7 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderDraftEvidence() {
     evidenceList.replaceChildren();
-    btnRemoveEvidence.hidden = draftEvidence.length === 0;
+    btnRemoveEvidence.hidden = draftEvidence.length === 0 || isLogistics;
     draftEvidence.forEach((file) => {
       const link = document.createElement('a');
       link.href = file.url;
@@ -542,6 +564,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (formPickup.elements.namedItem('returnedFromWashDate')) {
         formPickup.elements.namedItem('returnedFromWashDate').value = pickup.returnedFromWashDate || '';
       }
+      if (formPickup.elements.namedItem('washCarrier')) {
+        formPickup.elements.namedItem('washCarrier').value = pickup.washCarrier || '';
+      }
+      if (formPickup.elements.namedItem('washReceiver')) {
+        formPickup.elements.namedItem('washReceiver').value = pickup.washReceiver || '';
+      }
       formPickup.elements.namedItem('notes').value = pickup.notes || '';
     } else {
       formPickup.elements.namedItem('status').value = 'Pendiente de recojo';
@@ -551,10 +579,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const fields = formPickup.querySelectorAll('input, select, textarea');
-    fields.forEach((f) => { f.disabled = !canOperate; });
+    fields.forEach((f) => {
+      if (isLogistics) {
+        f.disabled = !['status', 'washingStatus'].includes(f.name);
+      } else {
+        f.disabled = !canOperate;
+      }
+    });
     document.getElementById('save-pickup').hidden = !canOperate;
-    btnRemoveEvidence.hidden = !canOperate || draftEvidence.length === 0;
-    document.querySelector('.pickup-upload-button').hidden = !canOperate;
+    btnRemoveEvidence.hidden = !canOperate || isLogistics || draftEvidence.length === 0;
+    document.querySelector('.pickup-upload-button').hidden = !canOperate || isLogistics;
 
     renderDraftEvidence();
     dialogPickup.showModal();
@@ -569,14 +603,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnNewPickup) {
     btnNewPickup.addEventListener('click', () => {
-      if (canOperate) openPickupDialog();
+      if (canOperate && !isLogistics) openPickupDialog();
     });
   }
   btnClose.addEventListener('click', closePickupDialog);
   btnCancel.addEventListener('click', closePickupDialog);
 
   function deletePickup(item) {
-    if (!canOperate) return;
+    if (!canOperate || isLogistics) return;
     if (!window.confirm(`¿Eliminar el registro de recojo ${item.code} (${item.patient})?`)) return;
     const index = pickups.findIndex((p) => p.id === item.id);
     if (index >= 0) pickups.splice(index, 1);
@@ -594,6 +628,26 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!canOperate) return;
 
     const formData = new FormData(formPickup);
+    const status = String(formData.get('status') || 'Pendiente de recojo');
+    const washingStatus = String(formData.get('washingStatus') || 'No aplica');
+
+    if (isLogistics) {
+      if (editingPickupId) {
+        const target = pickups.find((p) => p.id === editingPickupId);
+        if (target) {
+          target.status = status;
+          target.washingStatus = washingStatus;
+        }
+        if (moduleFeedback) {
+          showModuleFeedback(`Estados actualizados para ${target?.code || ''}.`);
+        }
+      }
+      savePickups();
+      closePickupDialog();
+      renderTable();
+      return;
+    }
+
     const selectedKey = String(formData.get('orderId') || '').trim();
     const patient = String(formData.get('patient') || '').trim();
     const institution = String(formData.get('institution') || '').trim();
@@ -604,12 +658,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const driver = String(formData.get('driver') || '').trim();
-    const status = String(formData.get('status') || 'Pendiente de recojo');
-    const washingStatus = String(formData.get('washingStatus') || 'No aplica');
     const pickupDate = String(formData.get('pickupDate') || '');
     const pickupTime = String(formData.get('pickupTime') || '');
     const sentToWashDate = String(formData.get('sentToWashDate') || '');
     const returnedFromWashDate = String(formData.get('returnedFromWashDate') || '');
+    const washCarrier = String(formData.get('washCarrier') || '').trim();
+    const washReceiver = String(formData.get('washReceiver') || '').trim();
     const notes = String(formData.get('notes') || '').trim();
 
     const salidaInfo = availableSalidas.find((r) => (r.id || r.code || r.pedido) === selectedKey);
@@ -630,6 +684,8 @@ document.addEventListener('DOMContentLoaded', () => {
           pickupTime,
           sentToWashDate,
           returnedFromWashDate,
+          washCarrier,
+          washReceiver,
           notes,
           evidence: draftEvidence.map((item) => ({ ...item }))
         });
@@ -657,6 +713,8 @@ document.addEventListener('DOMContentLoaded', () => {
           pickupTime,
           sentToWashDate,
           returnedFromWashDate,
+          washCarrier,
+          washReceiver,
           notes,
           evidence: draftEvidence.map((item) => ({ ...item }))
         });
@@ -681,6 +739,8 @@ document.addEventListener('DOMContentLoaded', () => {
           pickupTime,
           sentToWashDate,
           returnedFromWashDate,
+          washCarrier,
+          washReceiver,
           notes,
           evidence: draftEvidence.map((item) => ({ ...item }))
         });
@@ -734,7 +794,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filtered = pickups.filter((item) => {
       const itemWash = item.washingStatus || 'No aplica';
-      const searchable = `${item.code} ${item.salidaCode || ''} ${item.orderId} ${item.patient} ${item.institution} ${item.driver} ${item.outboundDriver} ${itemWash}`.toLowerCase();
+      const searchable = `${item.code} ${item.salidaCode || ''} ${item.orderId} ${item.patient} ${item.institution} ${item.driver} ${item.outboundDriver} ${item.washCarrier || ''} ${item.washReceiver || ''} ${itemWash}`.toLowerCase();
       const matchesSearch = !query || searchable.includes(query);
       const matchesStatus = filterStatus === 'todos' || item.status === filterStatus;
       const matchesWashing = filterWashing === 'todos' || itemWash === filterWashing;
@@ -771,14 +831,22 @@ document.addEventListener('DOMContentLoaded', () => {
       tdInst.style.minWidth = '150px';
 
       const tdDriver = document.createElement('td');
-      tdDriver.style.minWidth = '130px';
+      tdDriver.style.minWidth = '155px';
       if (item.driver) {
-        tdDriver.textContent = item.driver;
+        const drvLine = document.createElement('div');
+        drvLine.textContent = `Recoge: ${item.driver}`;
+        tdDriver.append(drvLine);
       } else {
         const pendingSpan = document.createElement('span');
         pendingSpan.className = 'pickup-no-evidence';
         pendingSpan.textContent = 'Pendiente de asignar';
         tdDriver.append(pendingSpan);
+      }
+      if (item.washCarrier) {
+        const carrierSub = document.createElement('span');
+        carrierSub.className = 'pickup-subline';
+        carrierSub.textContent = `Llevó a SMP: ${item.washCarrier}`;
+        tdDriver.append(carrierSub);
       }
 
       const tdStatus = document.createElement('td');
@@ -809,17 +877,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const tdTrace = document.createElement('td');
       tdTrace.style.whiteSpace = 'nowrap';
-      tdTrace.style.minWidth = '155px';
-      if (item.sentToWashDate || item.returnedFromWashDate) {
-        const sentLine = document.createElement('div');
-        sentLine.style.fontSize = '0.82rem';
-        sentLine.textContent = `Envío SMP: ${item.sentToWashDate ? formatDisplayDate(item.sentToWashDate) : '—'}`;
-        const retLine = document.createElement('div');
-        retLine.style.fontSize = '0.82rem';
-        retLine.style.color = '#64748b';
-        const daysLabel = calculateWashDays(item.sentToWashDate, item.returnedFromWashDate);
-        retLine.textContent = `Retorno PL: ${item.returnedFromWashDate ? formatDisplayDate(item.returnedFromWashDate) : 'Pendiente'} ${daysLabel}`;
-        tdTrace.append(sentLine, retLine);
+      tdTrace.style.minWidth = '175px';
+      if (item.sentToWashDate || item.returnedFromWashDate || item.washReceiver) {
+        if (item.sentToWashDate || item.returnedFromWashDate) {
+          const sentLine = document.createElement('div');
+          sentLine.style.fontSize = '0.82rem';
+          sentLine.textContent = `Envío SMP: ${item.sentToWashDate ? formatDisplayDate(item.sentToWashDate) : '—'}`;
+          const retLine = document.createElement('div');
+          retLine.style.fontSize = '0.82rem';
+          retLine.style.color = '#64748b';
+          const daysLabel = calculateWashDays(item.sentToWashDate, item.returnedFromWashDate);
+          retLine.textContent = `Retorno PL: ${item.returnedFromWashDate ? formatDisplayDate(item.returnedFromWashDate) : 'Pendiente'} ${daysLabel}`;
+          tdTrace.append(sentLine, retLine);
+        }
+        if (item.washReceiver) {
+          const recLine = document.createElement('div');
+          recLine.style.fontSize = '0.82rem';
+          recLine.style.color = '#334155';
+          recLine.textContent = `Recepcionó SMP: ${item.washReceiver}`;
+          tdTrace.append(recLine);
+        }
       } else {
         const noTrace = document.createElement('span');
         noTrace.className = 'pickup-no-evidence';
@@ -857,11 +934,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const actionBtn = document.createElement('button');
       actionBtn.type = 'button';
       actionBtn.className = canOperate ? 'pickup-action' : 'pickup-action view';
-      actionBtn.textContent = canOperate ? 'Completar / Editar' : 'Ver detalle';
+      actionBtn.textContent = isLogistics ? 'Actualizar estado' : (canOperate ? 'Completar / Editar' : 'Ver detalle');
       actionBtn.addEventListener('click', () => openPickupDialog(item));
       actionsWrap.append(actionBtn);
 
-      if (canOperate) {
+      if (canOperate && !isLogistics) {
         const deleteBtn = document.createElement('button');
         deleteBtn.type = 'button';
         deleteBtn.className = 'pickup-action';
