@@ -591,6 +591,19 @@ linkedOrderSelect.addEventListener('change', () => {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!canOperate) return;
+  if (record.orderId) {
+    try {
+      const savedOrders = JSON.parse(localStorage.getItem(ordersStorageKey) || '[]');
+      if (Array.isArray(savedOrders)) {
+        const linked = savedOrders.find((o) => o.id === record.orderId);
+        if (linked) {
+          if (record.surgeryDate) linked.surgeryDate = record.surgeryDate;
+          if (record.surgeryTime) linked.surgeryTime = record.surgeryTime;
+          localStorage.setItem(ordersStorageKey, JSON.stringify(savedOrders));
+        }
+      }
+    } catch (err) { /* Ignorar error */ }
+  }
   dialogFeedback.hidden = true;
   const formData = new FormData(form);
   const requiresInstrumentist = formData.get('requiresInstrumentist') === 'Sí';
