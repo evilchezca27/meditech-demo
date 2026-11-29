@@ -722,6 +722,12 @@ function syncInstrumentistRequests() {
     record.instrumentista = request.requiresInstrumentist === false
       ? 'No requiere'
       : (request.instrumentist || 'Pendiente');
+    if (request.surgeryDate) {
+      record.fechaCx = inputDateToDisplay(request.surgeryDate);
+    }
+    if (request.surgeryTime) {
+      record.horaCx = request.surgeryTime;
+    }
   });
 }
 
@@ -1245,6 +1251,7 @@ window.addEventListener('storage', (event) => {
     syncInstrumentistRequests();
     updatePastSurgeriesStatusInCuadro();
     syncPickupsToRecords();
+    updatePastSurgeriesStatusInCuadro();
     render();
   }
   if (event.key === sharedConvocationsKey) {
