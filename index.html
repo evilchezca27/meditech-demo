@@ -2,10 +2,10 @@
 <html lang="es">
   <head>
     <script>
-      if (!localStorage.getItem('meditech-demo-role')){
+      if (!localStorage.getItem('meditech-demo-role')) {
         window.location.replace('login.html');
       }
-        </script>
+    </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f7fb" />
@@ -291,9 +291,9 @@
           <ul id="instrumentists-list" class="institutions-list"></ul>
         </section>
         <section class="catalog-panel" aria-labelledby="drivers-title">
-          <h3 id="drivers-title">Conductores</h3>
+          <h3 id="drivers-title">Conductores / Logística</h3>
           <form id="driver-form" class="catalog-add-form">
-            <label>Nombre<input name="personName" type="text" placeholder="Nombre del conductor" required /></label>
+            <label>Nombre<input name="personName" type="text" placeholder="Nombre del conductor o logística" required /></label>
             <div class="catalog-form-actions">
               <button class="primary-button" id="driver-submit-button" type="submit">Añadir</button>
               <button class="secondary-button" id="cancel-driver-edit" type="button" hidden>Cancelar</button>
@@ -316,7 +316,7 @@
       <p class="dialog-note">Agrega cada consumible con su código y cantidad exacta. Quitar o agregar líneas no cambia el stock hasta confirmar; esta maqueta solo simula el descuento.</p>
       <div class="stock-preview" id="stock-preview"></div>
       <div class="form-grid" style="margin-bottom: 12px;">
-        <label class="wide-field">Personal que revisa y registra el consumo *
+        <label class="wide-field">Personal que revisa el material y registra el consumo *
           <input id="consumption-reviewer" type="text" placeholder="Nombre de quien revisó el material" required />
         </label>
       </div>
