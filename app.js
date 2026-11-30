@@ -15,7 +15,7 @@ const demoRoleLabels = {
   chief: 'Jefatura'
 };
 let currentRole = 'operator';
-try { currentRole = sessionStorage.getItem('meditech-demo-role') || 'operator'; } catch (error) { currentRole = 'operator'; }
+try { currentRole = sessionStorage.getItem('meditech-demo-role') || localStorage.getItem('meditech-demo-role') || 'operator'; } catch (error) { currentRole = 'operator'; }
 if (!['administrator', 'operator', 'chief'].includes(currentRole)) currentRole = 'operator';
 const canEditWarehouse = currentRole === 'operator';
 const canEditOffice = currentRole === 'administrator';
@@ -60,7 +60,7 @@ const defaultRecords = [
     paciente: 'Paciente demo 01', institucion: 'Clínica Demo Norte', cirujano: 'Dr. Ejemplo',
     material: 'Set placa radio distal · 3 cajas', personaConsiguio: 'Personal demo A',
     personaSubio: 'Personal demo B', instrumentista: 'Instrumentista A', estadoMaterial: 'En internamiento',
-    conductor: 'Conductor A', consumoItems: [], fechaCx: '05/11/2026', horaCx: '08:00',
+    conductor: 'Conductor A', consumoItems: [], consumoRevisadoPor: '', fechaCx: '05/11/2026', horaCx: '08:00',
     guiaRemision: 'T001-2601', obsOperativa: 'Registro ficticio', fechaRecojo: '05/11/2026',
     ordenCompra: 'OC-0261', monto: 'S/ 4,500.00', factura: 'F001-0000261', comunicaVenta: 'Personal demo A',
     montoCobrado: 'S/ 0.00', estadoCobranza: 'Pendiente', fechaDeposito: '—', operacion: '—',
@@ -77,6 +77,7 @@ const defaultRecords = [
       { code: 'CON-DEMO-002', quantity: 1 },
       { code: 'CON-DEMO-003', quantity: 1 }
     ],
+    consumoRevisadoPor: 'Operador demo',
     fechaCx: '01/11/2026', horaCx: '15:00', guiaRemision: 'T001-2600',
     obsOperativa: 'Registro ficticio', fechaRecojo: '01/11/2026', ordenCompra: 'OC-0260',
     monto: 'S/ 3,200.00', factura: 'F001-0000260', comunicaVenta: 'Personal demo B', montoCobrado: 'S/ 3,200.00',
@@ -89,7 +90,7 @@ const defaultRecords = [
     paciente: 'Paciente demo 03', institucion: 'Clínica Demo Este', cirujano: 'Dr. Ejemplo 2',
     material: 'Set placa clavícula · 2 cajas', personaConsiguio: 'Personal demo C',
     personaSubio: 'Personal demo A', instrumentista: 'Instrumentista C', estadoMaterial: 'Pendiente de recojo',
-    conductor: 'Conductor A', consumoItems: [], fechaCx: '02/11/2026', horaCx: '10:30',
+    conductor: 'Conductor A', consumoItems: [], consumoRevisadoPor: '', fechaCx: '02/11/2026', horaCx: '10:30',
     guiaRemision: 'T001-2599', obsOperativa: 'Registro ficticio', fechaRecojo: 'Pendiente',
     ordenCompra: 'Pendiente', monto: 'S/ 2,850.00', factura: 'Pendiente', comunicaVenta: 'Pendiente',
     montoCobrado: 'S/ 0.00', estadoCobranza: 'Pendiente', fechaDeposito: '—', operacion: '—',
@@ -219,10 +220,11 @@ function normalizeSearchText(value) {
 
 function searchableValue(record, label) {
   if (label === 'Consumo') {
-    return (record.consumoItems || []).map((line) => {
+    const itemsText = (record.consumoItems || []).map((line) => {
       const product = productByCode(line.code);
       return `${line.code} ${product?.name ?? ''} ${line.quantity}`;
     }).join(' ');
+    return `${itemsText} ${record.consumoRevisadoPor || ''}`;
   }
   return valueForColumn(record, label);
 }
@@ -260,6 +262,15 @@ function makeConsumptionCell(record) {
     detailList.append(detail);
   });
   td.append(summary, detailList);
+
+  if (record.consumoRevisadoPor) {
+    const reviewer = document.createElement('small');
+    reviewer.className = 'muted-consumption';
+    reviewer.style.display = 'block';
+    reviewer.style.marginTop = '4px';
+    reviewer.textContent = `Revisado por: ${record.consumoRevisadoPor}`;
+    td.append(reviewer);
+  }
   return td;
 }
 
@@ -621,7 +632,7 @@ function syncGeneratedOrders() {
       guia: 'Pendiente',
       ...data,
       personaSubio: '—', instrumentista: 'Sin convocatoria',
-      consumoItems: [], guiaRemision: 'Pendiente', fechaRecojo: 'Pendiente',
+      consumoItems: [], consumoRevisadoPor: '', guiaRemision: 'Pendiente', fechaRecojo: 'Pendiente',
       ordenCompra: 'Pendiente', monto: 'Pendiente', factura: 'Pendiente', comunicaVenta: 'Pendiente',
       montoCobrado: 'S/ 0.00', estadoCobranza: 'Pendiente', fechaDeposito: '—', operacion: '—',
       banco: '—', responsableCobro: '—', bonoDoctor: 'Pendiente', estadoVoucher: 'Pendiente',
@@ -640,7 +651,6 @@ function syncGeneratedOrders() {
   }
 }
 
-// Pasar automáticamente a "Pendiente de recojo" en Cuadro de Salidas cuando ya pasó la hora de cirugía
 function updatePastSurgeriesStatusInCuadro() {
   records.forEach((record) => {
     if (!record || ['Recogido', 'Cancelado'].includes(record.estadoMaterial)) return;
@@ -657,7 +667,6 @@ function updatePastSurgeriesStatusInCuadro() {
   });
 }
 
-// Recibir automáticamente los datos editados en Recojo de material
 function syncPickupsToRecords() {
   let pickups = [];
   try {
@@ -1012,6 +1021,8 @@ function openConsumptionDialog(record) {
   consumableSearch.value = '';
   consumableOptions.hidden = true;
   document.querySelector('#consumable-quantity').value = '1';
+  const reviewerInput = document.querySelector('#consumption-reviewer');
+  if (reviewerInput) reviewerInput.value = record.consumoRevisadoPor || '';
   renderStockPreview();
   renderConsumptionDraft();
   consumptionDialog.showModal();
@@ -1050,6 +1061,14 @@ function addConsumptionLine(event) {
 function confirmConsumption() {
   const record = records.find((entry) => entry.id === activeConsumptionRecordId);
   if (!record) return;
+  const reviewerInput = document.querySelector('#consumption-reviewer');
+  const reviewerName = String(reviewerInput?.value || '').trim();
+  if (consumptionDraft.length > 0 && !reviewerName) {
+    consumptionFeedback.hidden = false;
+    consumptionFeedback.textContent = 'Indica el nombre del personal que revisó el material.';
+    reviewerInput?.focus();
+    return;
+  }
   const codes = new Set([...(record.consumoItems || []).map((line) => line.code), ...consumptionDraft.map((line) => line.code)]);
   for (const code of codes) {
     const item = productByCode(code);
@@ -1068,6 +1087,7 @@ function confirmConsumption() {
     item.available -= newQty - oldQty;
   }
   record.consumoItems = consumptionDraft.map((line) => ({ ...line }));
+  record.consumoRevisadoPor = consumptionDraft.length > 0 ? reviewerName : '';
   consumptionDialog.close();
   render();
 }
@@ -1209,6 +1229,7 @@ newRecordForm.addEventListener('submit', (event) => {
       estadoMaterial: formData.get('estadoMaterial') || 'En internamiento',
       conductor: formData.get('conductor') || 'Pendiente',
       consumoItems: [],
+      consumoRevisadoPor: '',
       fechaCx: inputDateToDisplay(formData.get('fechaCx')),
       horaCx: formData.get('horaCx') || 'Pendiente',
       guiaRemision: formData.get('guiaRemision') || 'Pendiente',
@@ -1239,8 +1260,9 @@ try {
   activeRole.textContent = `${demoRoleLabels[currentRole]} · demo`;
 } catch (error) { activeRole.textContent = 'Operador · Almacén · demo'; }
 document.querySelector('.logout-link').addEventListener('click', () => {
-  try { sessionStorage.removeItem('meditech-demo-role');
-      localStorage.removeItem('meditech-demo-role');
+  try {
+    sessionStorage.removeItem('meditech-demo-role');
+    localStorage.removeItem('meditech-demo-role');
   } catch (error) { /* Estado temporal de la maqueta. */ }
 });
 render();
@@ -1251,11 +1273,11 @@ window.addEventListener('storage', (event) => {
     syncInstrumentistRequests();
     updatePastSurgeriesStatusInCuadro();
     syncPickupsToRecords();
-    updatePastSurgeriesStatusInCuadro();
     render();
   }
   if (event.key === sharedConvocationsKey) {
     syncInstrumentistRequests();
+    updatePastSurgeriesStatusInCuadro();
     render();
   }
   if (event.key === pickupsStorageKey) {
