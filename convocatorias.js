@@ -8,7 +8,7 @@ const roleLabels = {
 };
 
 let role = 'operator';
-try { role = sessionStorage.getItem('meditech-demo-role') || 'operator'; } catch (error) { role = 'operator'; }
+try { role = sessionStorage.getItem('meditech-demo-role') || localStorage.getItem('meditech-demo-role') || 'operator'; } catch (error) { role = 'operator'; }
 if (!Object.prototype.hasOwnProperty.call(roleLabels, role)) role = 'operator';
 const canOperate = role === 'operator';
 const canManageCatalogs = role !== 'chief';
@@ -591,19 +591,6 @@ linkedOrderSelect.addEventListener('change', () => {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!canOperate) return;
-  if (record.orderId) {
-    try {
-      const savedOrders = JSON.parse(localStorage.getItem(ordersStorageKey) || '[]');
-      if (Array.isArray(savedOrders)) {
-        const linked = savedOrders.find((o) => o.id === record.orderId);
-        if (linked) {
-          if (record.surgeryDate) linked.surgeryDate = record.surgeryDate;
-          if (record.surgeryTime) linked.surgeryTime = record.surgeryTime;
-          localStorage.setItem(ordersStorageKey, JSON.stringify(savedOrders));
-        }
-      }
-    } catch (err) { /* Ignorar error */ }
-  }
   dialogFeedback.hidden = true;
   const formData = new FormData(form);
   const requiresInstrumentist = formData.get('requiresInstrumentist') === 'Sí';
@@ -644,6 +631,21 @@ form.addEventListener('submit', async (event) => {
   else if (removeCurrentDocument) record.consumptionDocument = null;
   if (!existing) records.unshift(record);
   if (!saveRecords()) return;
+
+  // Sincronizar también en los pedidos compartidos cuando se reprograma fecha u hora de CX
+  if (record.orderId) {
+    try {
+      const savedOrders = JSON.parse(localStorage.getItem(ordersStorageKey) || '[]');
+      if (Array.isArray(savedOrders)) {
+        const linked = savedOrders.find((o) => o.id === record.orderId);
+        if (linked) {
+          if (record.surgeryDate) linked.surgeryDate = record.surgeryDate;
+          if (record.surgeryTime) linked.surgeryTime = record.surgeryTime;
+          localStorage.setItem(ordersStorageKey, JSON.stringify(savedOrders));
+        }
+      }
+    } catch (err) { /* Ignorar error */ }
+  }
 
   dialog.close();
   renderTable();
