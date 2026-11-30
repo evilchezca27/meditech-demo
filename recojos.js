@@ -581,7 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fields = formPickup.querySelectorAll('input, select, textarea');
     fields.forEach((f) => {
       if (isLogistics) {
-        f.disabled = !['status', 'washingStatus'].includes(f.name);
+        f.disabled = !['status', 'washingReceiver'].includes(f.name);
       } else {
         f.disabled = !canOperate;
       }
@@ -632,21 +632,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const washingStatus = String(formData.get('washingStatus') || 'No aplica');
 
     if (isLogistics) {
-      if (editingPickupId) {
-        const target = pickups.find((p) => p.id === editingPickupId);
-        if (target) {
-          target.status = status;
-          target.washingStatus = washingStatus;
-        }
-        if (moduleFeedback) {
-          showModuleFeedback(`Estados actualizados para ${target?.code || ''}.`);
-        }
-      }
-      savePickups();
-      closePickupDialog();
-      renderTable();
-      return;
-    }
+   const washReceiver = String(formData.get('washReceiver') || '').trim();
+   if (editingPickupId) {
+     const target = pickups.find((p) => p.id === editingPickupId);
+     if (target) {
+       target.status = status;
+       target.washReceiver = washReceiver;
+     }
+     if (moduleFeedback) {
+       showModuleFeedback(`Registro actualizado para ${target?.code || ''}.`);
+     }
+   }
+   savePickups();
+   closePickupDialog();
+   renderTable();
+   return;
+ }
 
     const selectedKey = String(formData.get('orderId') || '').trim();
     const patient = String(formData.get('patient') || '').trim();
