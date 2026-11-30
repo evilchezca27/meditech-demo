@@ -2,7 +2,7 @@ const columns = [
   'N.º', 'Fecha', 'N.º de guía', 'N.º de pedido', 'Tipo de atención', 'Paciente',
   'Hospital / clínica', 'Cirujano', 'Material', 'Persona que consiguió la venta',
   'Persona que subió la venta', 'Instrumentista solicitado', 'Estado del material',
-  'Conductor', 'Consumo', 'Fecha de CX', 'Hora de CX', 'Guía de remisión',
+  'Conductor', 'Consumo', 'Responsable de consumo', 'Fecha de CX', 'Hora de CX', 'Guía de remisión',
   'Observaciones de Almacén', 'Fecha de recojo', 'Orden de compra', 'Monto',
   'N.º de factura', 'Persona que comunica la venta', 'Monto cobrado', 'Estado de cobranza',
   'Fecha de depósito', 'N.º de operación', 'Banco', 'Responsable de cobro',
@@ -21,7 +21,7 @@ const canEditWarehouse = currentRole === 'operator';
 const canEditOffice = currentRole === 'administrator';
 const canEditRecords = canEditWarehouse || canEditOffice;
 const canManageCatalogs = currentRole !== 'chief';
-const visibleColumns = currentRole === 'operator' ? columns.slice(0, 20) : columns;
+const visibleColumns = currentRole === 'operator' ? columns.slice(0, 21) : columns;
 const showActionColumn = currentRole !== 'chief';
 
 const catalogsStorageKey = 'meditech-demo-catalogs-v1';
@@ -166,7 +166,7 @@ const warehouseGroupHeading = document.querySelector('.group-warehouse');
 const adminGroupHeading = document.querySelector('.group-admin');
 const financeGroupHeading = document.querySelector('.group-finance');
 const actionGroupHeading = document.querySelector('.group-actions');
-warehouseGroupHeading.colSpan = 20;
+warehouseGroupHeading.colSpan = 21;
 adminGroupHeading.hidden = currentRole === 'operator';
 financeGroupHeading.hidden = currentRole === 'operator';
 actionGroupHeading.hidden = !showActionColumn;
@@ -198,7 +198,7 @@ function valueForColumn(record, label) {
     'Cirujano': 'cirujano', 'Material': 'material',
     'Persona que consiguió la venta': 'personaConsiguio', 'Persona que subió la venta': 'personaSubio',
     'Instrumentista solicitado': 'instrumentista', 'Estado del material': 'estadoMaterial',
-    'Conductor': 'conductor', 'Fecha de CX': 'fechaCx', 'Hora de CX': 'horaCx',
+    'Conductor': 'conductor', 'Responsable de consumo': 'consumoRevisadoPor', 'Fecha de CX': 'fechaCx', 'Hora de CX': 'horaCx',
     'Guía de remisión': 'guiaRemision', 'Observaciones de Almacén': 'obsOperativa',
     'Fecha de recojo': 'fechaRecojo', 'Orden de compra': 'ordenCompra', 'Monto': 'monto',
     'N.º de factura': 'factura', 'Persona que comunica la venta': 'comunicaVenta', 'Monto cobrado': 'montoCobrado',
