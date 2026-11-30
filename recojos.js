@@ -581,7 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fields = formPickup.querySelectorAll('input, select, textarea');
     fields.forEach((f) => {
       if (isLogistics) {
-        f.disabled = !['status', 'washingReceiver'].includes(f.name);
+        f.disabled = !['status', 'washReceiver'].includes(f.name);
       } else {
         f.disabled = !canOperate;
       }
@@ -629,26 +629,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const formData = new FormData(formPickup);
     const status = String(formData.get('status') || 'Pendiente de recojo');
-    const washingStatus = String(formData.get('washingStatus') || 'No aplica');
 
     if (isLogistics) {
-   const washReceiver = String(formData.get('washReceiver') || '').trim();
-   if (editingPickupId) {
-     const target = pickups.find((p) => p.id === editingPickupId);
-     if (target) {
-       target.status = status;
-       target.washReceiver = washReceiver;
-     }
-     if (moduleFeedback) {
-       showModuleFeedback(`Registro actualizado para ${target?.code || ''}.`);
-     }
-   }
-   savePickups();
-   closePickupDialog();
-   renderTable();
-   return;
- }
+      const washReceiver = String(formData.get('washReceiver') || '').trim();
+      if (editingPickupId) {
+        const target = pickups.find((p) => p.id === editingPickupId);
+        if (target) {
+          target.status = status;
+          target.washReceiver = washReceiver;
+        }
+        if (moduleFeedback) {
+          showModuleFeedback(`Registro actualizado para ${target?.code || ''}.`);
+        }
+      }
+      savePickups();
+      closePickupDialog();
+      renderTable();
+      return;
+    }
 
+    const washingStatus = String(formData.get('washingStatus') || 'No aplica');
     const selectedKey = String(formData.get('orderId') || '').trim();
     const patient = String(formData.get('patient') || '').trim();
     const institution = String(formData.get('institution') || '').trim();
@@ -935,7 +935,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const actionBtn = document.createElement('button');
       actionBtn.type = 'button';
       actionBtn.className = canOperate ? 'pickup-action' : 'pickup-action view';
-      actionBtn.textContent = isLogistics ? 'Actualizar estado' : (canOperate ? 'Completar / Editar' : 'Ver detalle');
+      actionBtn.textContent = isLogistics ? 'Actualizar recojo / recepción' : (canOperate ? 'Completar / Editar' : 'Ver detalle');
       actionBtn.addEventListener('click', () => openPickupDialog(item));
       actionsWrap.append(actionBtn);
 
