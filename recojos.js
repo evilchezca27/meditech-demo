@@ -366,6 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
         institucion: 'Clínica Demo Norte',
         conductor: 'Conductor A',
         estadoMaterial: 'En internamiento',
+        consumoRevisadoPor: '',
         fechaCx: '05/11/2026',
         horaCx: '08:00'
       },
@@ -377,6 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
         institucion: 'Clínica Demo Este',
         conductor: 'Conductor A',
         estadoMaterial: 'Pendiente de recojo',
+        consumoRevisadoPor: '',
         fechaCx: '02/11/2026',
         horaCx: '10:30'
       }
@@ -426,6 +428,9 @@ document.addEventListener('DOMContentLoaded', () => {
         existing.patient = row.paciente || existing.patient;
         existing.institution = row.institucion || existing.institution;
         existing.surgeryDisplay = `${row.fechaCx || ''} ${row.horaCx && row.horaCx !== 'Pendiente' ? row.horaCx : ''}`.trim();
+        if (row.consumoRevisadoPor && !existing.consumptionReviewer) {
+          existing.consumptionReviewer = row.consumoRevisadoPor;
+        }
         return;
       }
 
@@ -450,6 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         returnedFromWashDate: '',
         washCarrier: '',
         washReceiver: '',
+        consumptionReviewer: row.consumoRevisadoPor || '',
         pickupDate: '',
         pickupTime: '',
         notes: '',
@@ -479,9 +485,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (found) {
       formPickup.elements.namedItem('patient').value = found.paciente || '';
       formPickup.elements.namedItem('institution').value = found.institucion || '';
+      if (formPickup.elements.namedItem('consumptionReviewer')) {
+        formPickup.elements.namedItem('consumptionReviewer').value = found.consumoRevisadoPor || '';
+      }
     } else {
       formPickup.elements.namedItem('patient').value = '';
       formPickup.elements.namedItem('institution').value = '';
+      if (formPickup.elements.namedItem('consumptionReviewer')) {
+        formPickup.elements.namedItem('consumptionReviewer').value = '';
+      }
     }
     formPickup.elements.namedItem('driver').value = '';
   });
@@ -569,6 +581,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (formPickup.elements.namedItem('washReceiver')) {
         formPickup.elements.namedItem('washReceiver').value = pickup.washReceiver || '';
+      }
+      if (formPickup.elements.namedItem('consumptionReviewer')) {
+        formPickup.elements.namedItem('consumptionReviewer').value = pickup.consumptionReviewer || '';
       }
       formPickup.elements.namedItem('notes').value = pickup.notes || '';
     } else {
@@ -665,6 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const returnedFromWashDate = String(formData.get('returnedFromWashDate') || '');
     const washCarrier = String(formData.get('washCarrier') || '').trim();
     const washReceiver = String(formData.get('washReceiver') || '').trim();
+    const consumptionReviewer = String(formData.get('consumptionReviewer') || '').trim();
     const notes = String(formData.get('notes') || '').trim();
 
     const salidaInfo = availableSalidas.find((r) => (r.id || r.code || r.pedido) === selectedKey);
@@ -687,6 +703,7 @@ document.addEventListener('DOMContentLoaded', () => {
           returnedFromWashDate,
           washCarrier,
           washReceiver,
+          consumptionReviewer,
           notes,
           evidence: draftEvidence.map((item) => ({ ...item }))
         });
@@ -716,6 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
           returnedFromWashDate,
           washCarrier,
           washReceiver,
+          consumptionReviewer,
           notes,
           evidence: draftEvidence.map((item) => ({ ...item }))
         });
@@ -742,6 +760,7 @@ document.addEventListener('DOMContentLoaded', () => {
           returnedFromWashDate,
           washCarrier,
           washReceiver,
+          consumptionReviewer,
           notes,
           evidence: draftEvidence.map((item) => ({ ...item }))
         });
@@ -795,7 +814,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filtered = pickups.filter((item) => {
       const itemWash = item.washingStatus || 'No aplica';
-      const searchable = `${item.code} ${item.salidaCode || ''} ${item.orderId} ${item.patient} ${item.institution} ${item.driver} ${item.outboundDriver} ${item.washCarrier || ''} ${item.washReceiver || ''} ${itemWash}`.toLowerCase();
+      const searchable = `${item.code} ${item.salidaCode || ''} ${item.orderId} ${item.patient} ${item.institution} ${item.driver} ${item.outboundDriver} ${item.washCarrier || ''} ${item.washReceiver || ''} ${item.consumptionReviewer || ''} ${itemWash}`.toLowerCase();
       const matchesSearch = !query || searchable.includes(query);
       const matchesStatus = filterStatus === 'todos' || item.status === filterStatus;
       const matchesWashing = filterWashing === 'todos' || itemWash === filterWashing;
@@ -826,6 +845,13 @@ document.addEventListener('DOMContentLoaded', () => {
       ].filter(Boolean);
       orderSub.textContent = refParts.join(' · ') || 'Registro manual';
       tdOrder.append(patientStrong, orderSub);
+
+      if (item.consumptionReviewer) {
+        const consSub = document.createElement('span');
+        consSub.className = 'pickup-subline';
+        consSub.textContent = `Consumo por: ${item.consumptionReviewer}`;
+        tdOrder.append(consSub);
+      }
 
       const tdInst = document.createElement('td');
       tdInst.textContent = item.institution;
