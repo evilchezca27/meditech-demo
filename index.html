@@ -123,7 +123,7 @@
             <table id="records-table">
               <thead>
                 <tr class="group-row">
-                  <th colspan="20" class="group-warehouse">ALMACÉN · OPERACIÓN</th>
+                  <th colspan="21" class="group-warehouse">ALMACÉN · OPERACIÓN</th>
                   <th colspan="3" class="group-admin">ADMINISTRACIÓN</th>
                   <th colspan="11" class="group-finance">FINANZAS</th>
                   <th colspan="1" class="group-actions">ACCIÓN</th>
@@ -316,15 +316,10 @@
       <p class="dialog-note">Agrega cada consumible con su código y cantidad exacta. Quitar o agregar líneas no cambia el stock hasta confirmar; esta maqueta solo simula el descuento.</p>
       <div class="stock-preview" id="stock-preview"></div>
       <div class="form-grid" style="margin-bottom: 12px;">
-        <label class="wide-field">Personal que revisa el material y registra el consumo *
-          <input id="consumption-reviewer" type="text" placeholder="Nombre de quien revisó el material" required />
+        <label class="wide-field">Personal que revisa el material y hace el consumo *
+          <input id="consumption-reviewer" type="text" placeholder="Nombre de quien revisó el material e hizo el consumo" required />
         </label>
       </div>
-      <div class="form-grid" style="margin-bottom: 12px;">
-     <label class="wide-field">Personal que revisa el material y hace el consumo *
-       <input id="consumption-reviewer" type="text" placeholder="Nombre de quien revisó el material e hizo el consumo" required />
-     </label>
-   </div>
       <form id="consumption-line-form" class="consumption-line-form">
         <div class="autocomplete-field">
           <label for="consumable-search">Buscar consumible por código o nombre</label>
