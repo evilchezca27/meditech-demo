@@ -695,6 +695,9 @@ function syncPickupsToRecords() {
     if (pickup.pickupDate) {
       target.fechaRecojo = inputDateToDisplay(pickup.pickupDate);
     }
+    if (pickup.consumptionReviewer) {
+      target.consumoRevisadoPor = pickup.consumptionReviewer;
+    }
   });
 }
 
