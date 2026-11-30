@@ -596,7 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fields = formPickup.querySelectorAll('input, select, textarea');
     fields.forEach((f) => {
       if (isLogistics) {
-        f.disabled = !['status', 'washReceiver'].includes(f.name);
+        f.disabled = !['status', 'washingStatus', 'washReceiver', 'pickupDate', 'pickupTime'].includes(f.name);
       } else {
         f.disabled = !canOperate;
       }
@@ -646,12 +646,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const status = String(formData.get('status') || 'Pendiente de recojo');
 
     if (isLogistics) {
+      const washingStatus = String(formData.get('washingStatus') || 'No aplica');
       const washReceiver = String(formData.get('washReceiver') || '').trim();
+      const pickupDate = String(formData.get('pickupDate') || '');
+      const pickupTime = String(formData.get('pickupTime') || '');
       if (editingPickupId) {
         const target = pickups.find((p) => p.id === editingPickupId);
         if (target) {
           target.status = status;
+          target.washingStatus = washingStatus;
           target.washReceiver = washReceiver;
+          target.pickupDate = pickupDate;
+          target.pickupTime = pickupTime;
         }
         if (moduleFeedback) {
           showModuleFeedback(`Registro actualizado para ${target?.code || ''}.`);
