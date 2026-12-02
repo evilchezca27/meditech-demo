@@ -27,7 +27,7 @@ const demoRoleLabels = {
   chief: 'Jefatura'
 };
 let currentRole = 'operator';
-try { currentRole = sessionStorage.getItem('meditech-demo-role') || 'operator'; } catch (error) { currentRole = 'operator'; }
+try { currentRole = sessionStorage.getItem('meditech-demo-role') || localStorage.getItem('meditech-demo-role') || 'operator'; } catch (error) { currentRole = 'operator'; }
 if (!['administrator', 'operator', 'chief'].includes(currentRole)) currentRole = 'operator';
 const canOperate = currentRole === 'operator';
 const canManageOrders = currentRole !== 'chief';
@@ -55,6 +55,7 @@ let editingOrderId = null;
 let activeAmendmentOrderId = null;
 let orderSequence = 3;
 let draftExistingDocuments = null;
+let draftNewDocuments = { quotation: [], prescription: [], other: [] };
 
 const sharedOrdersKey = 'meditech-demo-orders-v1';
 const catalogsStorageKey = 'meditech-demo-catalogs-v1';
@@ -628,19 +629,51 @@ function renderAmendments(order) {
     return;
   }
 
-  amendments.forEach((amendment) => {
+  amendments.forEach((amendment, amendmentIndex) => {
     const card = document.createElement('article');
     card.className = 'amendment-card';
     const heading = document.createElement('div');
     heading.className = 'amendment-card-heading';
     const title = document.createElement('strong');
     title.textContent = 'Nota para Almacén';
+
+    const rightControls = document.createElement('div');
+    rightControls.style.display = 'flex';
+    rightControls.style.alignItems = 'center';
+    rightControls.style.gap = '8px';
+
     const status = document.createElement('span');
-    const statusLabels = { requested: 'Pendiente de Almacén', preparing: 'En atención', prepared: 'Preparada', delivered: amendment.materials?.length ? 'Entregada' : 'Atendida' };
-    const statusClasses = { requested: 'blue', preparing: 'amber', prepared: 'amber', delivered: 'green' };
-    status.className = `status-pill ${statusClasses[amendment.status] || 'blue'}`;
-    status.textContent = statusLabels[amendment.status] || 'Registrada';
-    heading.append(title, status);
+    const amendmentStatusLabels = { requested: 'Pendiente de Almacén', preparing: 'En atención', prepared: 'Preparada', delivered: amendment.materials?.length ? 'Entregada' : 'Atendida' };
+    const amendmentStatusClasses = { requested: 'blue', preparing: 'amber', prepared: 'amber', delivered: 'green' };
+    status.className = `status-pill ${amendmentStatusClasses[amendment.status] || 'blue'}`;
+    status.textContent = amendmentStatusLabels[amendment.status] || 'Registrada';
+    rightControls.append(status);
+
+    // Botón para eliminar la nota si se equivocaron
+    if (canRequestAmendments) {
+      const deleteNoteBtn = document.createElement('button');
+      deleteNoteBtn.type = 'button';
+      deleteNoteBtn.className = 'secondary-button';
+      deleteNoteBtn.style.padding = '4px 10px';
+      deleteNoteBtn.style.fontSize = '0.8rem';
+      deleteNoteBtn.style.color = '#b91c1c';
+      deleteNoteBtn.style.borderColor = '#fecaca';
+      deleteNoteBtn.style.background = '#fef2f2';
+      deleteNoteBtn.textContent = 'Eliminar nota';
+      deleteNoteBtn.addEventListener('click', () => {
+        if (!window.confirm('¿Eliminar esta nota? Si ya se habían registrado materiales en esta nota, también se retirarán del resumen del pedido.')) return;
+        (amendment.photoUrls || []).forEach(revokeBlobUrl);
+        if (amendment.guideUrl) revokeBlobUrl(amendment.guideUrl);
+        order.amendments.splice(amendmentIndex, 1);
+        publishGeneratedOrders();
+        renderOrderList();
+        renderDetail();
+        showFeedback('Nota eliminada correctamente.');
+      });
+      rightControls.append(deleteNoteBtn);
+    }
+
+    heading.append(title, rightControls);
     card.append(heading);
 
     const description = document.createElement('p');
@@ -659,8 +692,8 @@ function renderAmendments(order) {
       noMaterials.textContent = amendment.status === 'preparing' ? 'Escribe cada material que se agregue para marcarlo cuando esté listo.' : 'Almacén registrará aquí los materiales agregados si aplica.';
       materialsSection.append(noMaterials);
     } else {
-      const materialList = document.createElement('ul');
-      materialList.className = 'amendment-material-list';
+      const matList = document.createElement('ul');
+      matList.className = 'amendment-material-list';
       materials.forEach((material, index) => {
         const row = document.createElement('li');
         row.className = 'amendment-material-row';
@@ -701,9 +734,9 @@ function renderAmendments(order) {
           });
           row.append(checkbox, line, remove);
         } else row.append(checkbox, line);
-        materialList.append(row);
+        matList.append(row);
       });
-      materialsSection.append(materialList);
+      materialsSection.append(matList);
     }
     card.append(materialsSection);
 
@@ -711,7 +744,7 @@ function renderAmendments(order) {
       const evidence = document.createElement('div');
       evidence.className = 'amendment-evidence';
       const evidenceTitle = document.createElement('strong');
-      evidenceTitle.textContent = 'Fotos del material agregado';
+      evidenceTitle.textContent = `Fotos del material agregado (${amendment.photoNames.length})`;
       const evidenceList = document.createElement('ul');
       amendment.photoNames.forEach((name, index) => {
         const row = document.createElement('li');
@@ -726,7 +759,7 @@ function renderAmendments(order) {
         } else {
           row.textContent = name;
         }
-        if (canOperate && amendment.status === 'preparing') {
+        if (canOperate && ['requested', 'preparing'].includes(amendment.status)) {
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.textContent = 'Quitar';
@@ -825,6 +858,7 @@ function renderAmendments(order) {
         responsible.placeholder = 'Nombre del responsable';
         responsible.value = amendment.preparedBy || '';
         responsible.addEventListener('input', () => { amendment.preparedBy = responsible.value; });
+
         const addMaterialLabel = document.createElement('label');
         addMaterialLabel.className = 'amendment-control-label';
         addMaterialLabel.textContent = 'Escribe cada material que se agregue';
@@ -848,30 +882,50 @@ function renderAmendments(order) {
           renderDetail();
         });
         addMaterialRow.append(addMaterialInput, addMaterialButton);
+
         const photosLabel = document.createElement('label');
         photosLabel.className = 'amendment-control-label';
-        photosLabel.textContent = 'Fotos del material agregado';
+        photosLabel.textContent = 'Fotos del material agregado (puedes seleccionar una o varias, y volver a agregar más)';
+        const photosRow = document.createElement('div');
+        photosRow.style.display = 'flex';
+        photosRow.style.gap = '8px';
+        photosRow.style.alignItems = 'center';
+        photosRow.style.flexWrap = 'wrap';
+
         const photosInput = document.createElement('input');
         photosInput.className = 'amendment-photo-input';
         photosInput.type = 'file';
-        photosInput.accept = 'image/png,image/jpeg';
+        photosInput.accept = 'image/png,image/jpeg,image/*';
         photosInput.multiple = true;
+        photosInput.hidden = true;
+
+        const addPhotosButton = document.createElement('button');
+        addPhotosButton.type = 'button';
+        addPhotosButton.className = 'secondary-button';
+        addPhotosButton.textContent = amendment.photoNames?.length ? '＋ Agregar más fotos' : '＋ Seleccionar fotos';
+        addPhotosButton.addEventListener('click', () => photosInput.click());
+
         photosInput.addEventListener('change', async () => {
           const files = Array.from(photosInput.files || []);
+          if (!files.length) return;
           if (!Array.isArray(amendment.photoNames)) amendment.photoNames = [];
           if (!Array.isArray(amendment.photoUrls)) amendment.photoUrls = [];
           try {
             const attachments = await filesAsAttachments(files);
             attachments.forEach((file) => {
-            amendment.photoNames.push(file.name);
+              amendment.photoNames.push(file.name);
               amendment.photoUrls.push(file.url);
             });
+            photosInput.value = '';
             publishGeneratedOrders();
             renderDetail();
           } catch (error) {
+            photosInput.value = '';
             showFeedback(error.message || 'No se pudieron cargar las fotos.');
           }
         });
+        photosRow.append(addPhotosButton, photosInput);
+
         const qualityLabel = document.createElement('label');
         qualityLabel.className = 'amendment-control-label';
         qualityLabel.textContent = 'Control de calidad';
@@ -921,7 +975,7 @@ function renderAmendments(order) {
           if (!amendment.photoNames?.length) {
             preparationError.textContent = 'Adjunta al menos una foto del material agregado.';
             preparationError.hidden = false;
-            photosInput.focus();
+            addPhotosButton.focus();
             return;
           }
           if ((amendment.qualityStatus || 'Pendiente') !== 'Aprobado') {
@@ -940,7 +994,7 @@ function renderAmendments(order) {
           showFeedback('Los materiales quedaron preparados para la entrega y su guía complementaria.');
         });
         controls.append(responsibleLabel, responsible, addMaterialLabel, addMaterialRow);
-        if (materials.length) controls.append(photosLabel, photosInput, qualityLabel, quality, qualityNotes, preparationError);
+        if (materials.length) controls.append(photosLabel, photosRow, qualityLabel, quality, qualityNotes, preparationError);
         controls.append(resolveButton);
       } else if (amendment.status === 'prepared') {
         const responsible = document.createElement('input');
@@ -1275,19 +1329,42 @@ function renderOrderDocuments(order) {
 
 function renderSelectedDocumentPreviews() {
   const previewTargets = [
-    ['#quotation-upload', '#quotation-preview'],
-    ['#prescription-upload', '#prescription-preview'],
-    ['#other-docs-upload', '#other-docs-preview']
+    ['quotation', '#quotation-preview'],
+    ['prescription', '#prescription-preview'],
+    ['other', '#other-docs-preview']
   ];
-  previewTargets.forEach(([inputSelector, previewSelector]) => {
-    const input = document.querySelector(inputSelector);
+  previewTargets.forEach(([category, previewSelector]) => {
     const preview = document.querySelector(previewSelector);
     preview.replaceChildren();
-    Array.from(input.files).forEach((file) => {
-      const item = document.createElement('span');
-      item.className = 'doc-file-chip';
-      item.textContent = file.name;
-      preview.append(item);
+    (draftNewDocuments[category] || []).forEach((file, index) => {
+      const chip = document.createElement('span');
+      chip.className = 'doc-file-chip';
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.gap = '6px';
+
+      const name = document.createElement('span');
+      name.textContent = file.name;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.textContent = '×';
+      removeBtn.title = `Quitar ${file.name}`;
+      removeBtn.setAttribute('aria-label', `Quitar ${file.name}`);
+      removeBtn.style.border = 'none';
+      removeBtn.style.background = 'transparent';
+      removeBtn.style.color = '#b91c1c';
+      removeBtn.style.fontWeight = 'bold';
+      removeBtn.style.cursor = 'pointer';
+      removeBtn.style.padding = '0 2px';
+      removeBtn.style.fontSize = '1rem';
+      removeBtn.addEventListener('click', () => {
+        draftNewDocuments[category].splice(index, 1);
+        renderSelectedDocumentPreviews();
+      });
+
+      chip.append(name, removeBtn);
+      preview.append(chip);
     });
   });
 }
@@ -1588,6 +1665,7 @@ function resetOrderSetEditors(sets = []) {
 }
 
 function clearNewDocumentSelections() {
+  draftNewDocuments = { quotation: [], prescription: [], other: [] };
   ['#quotation-upload', '#prescription-upload', '#other-docs-upload'].forEach((selector) => {
     document.querySelector(selector).value = '';
   });
@@ -1681,8 +1759,27 @@ document.querySelector('#add-order-set').addEventListener('click', () => {
 });
 
 document.querySelector('#other-docs-button').addEventListener('click', () => document.querySelector('#other-docs-upload').click());
-['#quotation-upload', '#prescription-upload', '#other-docs-upload'].forEach((selector) => {
-  document.querySelector(selector).addEventListener('change', renderSelectedDocumentPreviews);
+[
+  ['quotation', '#quotation-upload'],
+  ['prescription', '#prescription-upload'],
+  ['other', '#other-docs-upload']
+].forEach(([category, selector]) => {
+  const input = document.querySelector(selector);
+  input.addEventListener('change', async () => {
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+    try {
+      const attachments = await filesAsAttachments(files);
+      draftNewDocuments[category].push(...attachments);
+      input.value = '';
+      renderSelectedDocumentPreviews();
+    } catch (error) {
+      input.value = '';
+      const formFeedback = document.querySelector('#order-form-feedback');
+      formFeedback.hidden = false;
+      formFeedback.textContent = error.message || 'No se pudieron leer los documentos adjuntos.';
+    }
+  });
 });
 
 document.querySelector('#close-order-dialog').addEventListener('click', () => orderDialog.close());
@@ -1697,19 +1794,13 @@ createOrderForm.addEventListener('submit', async (event) => {
     name: row.querySelector('[name="orderSet"]').value.trim(),
     ready: false
   })).filter((set) => set.name);
-  let newDocuments;
-  try {
-    newDocuments = {
-      quotation: await filesAsAttachments(document.querySelector('#quotation-upload').files),
-      prescription: await filesAsAttachments(document.querySelector('#prescription-upload').files),
-      other: await filesAsAttachments(document.querySelector('#other-docs-upload').files)
-    };
-  } catch (error) {
-    const formFeedback = document.querySelector('#order-form-feedback');
-    formFeedback.hidden = false;
-    formFeedback.textContent = error.message || 'No se pudieron leer los documentos adjuntos.';
-    return;
-  }
+
+  const newDocuments = {
+    quotation: [...draftNewDocuments.quotation],
+    prescription: [...draftNewDocuments.prescription],
+    other: [...draftNewDocuments.other]
+  };
+
   const surgeryDate = String(formData.get('surgeryDate') || '');
   const surgeryYear = surgeryDate.slice(0, 4) || String(new Date().getFullYear());
   const surgeryTime = String(formData.get('surgeryTime') || '');
@@ -1757,6 +1848,7 @@ createOrderForm.addEventListener('submit', async (event) => {
     const orderCode = order.id;
     editingOrderId = null;
     draftExistingDocuments = null;
+    clearNewDocumentSelections();
     orderDialog.close();
     renderOrderList();
     renderDetail();
@@ -1782,6 +1874,7 @@ createOrderForm.addEventListener('submit', async (event) => {
   selectedOrderId = order.id;
   searchInput.value = '';
   statusFilter.value = 'todos';
+  clearNewDocumentSelections();
   orderDialog.close();
   renderOrderList();
   renderDetail();
