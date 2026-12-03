@@ -168,7 +168,7 @@
             <section class="guide-section" id="guide-section" aria-labelledby="guide-title">
               <div class="guide-copy">
                 <span class="evidence-icon green">✓</span>
-                <div><h3 id="guide-title">Guía de internamiento</h3><p>La guía se elabora en otro sistema. Aquí solo se confirma si ya está hecha.</p></div>
+                <div><h3 id="guide-title">Guía de internamiento</h3><p>La guía se elabora en otro sistema. Aquí se confirma si ya está hecha y quién la generó.</p></div>
               </div>
               <label class="guide-status-label" for="guide-created">¿La guía ya fue elaborada?</label>
               <select id="guide-created" class="wide-input guide-status-select">
@@ -176,6 +176,8 @@
                 <option value="Sí">Sí, ya está hecha</option>
                 <option value="No">No, falta elaborarla</option>
               </select>
+              <label class="guide-status-label" for="guide-owner" style="margin-top: 8px; display: block;">Responsable de generar guía de internamiento</label>
+              <input id="guide-owner" class="wide-input" type="text" placeholder="Nombre de quien elaboró la guía" />
               <div class="created-guide-upload" id="created-guide-upload">
                 <p>Si ya la elaboraste en otro sistema, puedes adjuntar aquí el PDF.</p>
                 <label class="guide-upload" for="guide-pdf-input"><span>＋ Subir guía en PDF</span><small>PDF</small><input id="guide-pdf-input" type="file" accept="application/pdf,.pdf" /></label>
