@@ -1,19 +1,19 @@
 const demoOrders = [
   {
     id: 'PED-2026-0003', createdAt: '2026-11-17T12:00:00.000Z', patient: 'Paciente demo 04', institution: 'Clínica Demo Norte', doctor: 'Dr. Ejemplo',
-    surgeryDate: '2026-11-19', surgeryTime: '08:30', status: 'preparation', assemblyOwner: 'Almacén demo A', logisticsOwner: 'Conductor demo A', orderNotes: '', guideCreated: 'Pendiente',
+    surgeryDate: '2026-11-19', surgeryTime: '08:30', status: 'preparation', assemblyOwner: 'Almacén demo A', logisticsOwner: 'Conductor demo A', orderNotes: '', guideCreated: 'Pendiente', guideOwner: '',
     sets: [{ name: 'Set placa radio distal', ready: false }],
     quality: 'Pendiente', qualityOwner: '', qualityNotes: '', photos: [], photoFiles: [], photoUrls: [], guideName: '', guideUrl: '', guideDocument: null, needsResend: false, documents: { quotation: [], prescription: [], other: [] }
   },
   {
     id: 'PED-2026-0002', createdAt: '2026-11-16T12:00:00.000Z', patient: 'Paciente demo 05', institution: 'Hospital Demo Sur', doctor: 'Dra. Ejemplo',
-    surgeryDate: '2026-11-20', surgeryTime: '10:00', status: 'approved', assemblyOwner: '', logisticsOwner: '', orderNotes: '', guideCreated: 'Pendiente',
+    surgeryDate: '2026-11-20', surgeryTime: '10:00', status: 'approved', assemblyOwner: '', logisticsOwner: '', orderNotes: '', guideCreated: 'Pendiente', guideOwner: '',
     sets: [{ name: 'Set de clavícula', ready: false }],
     quality: 'Pendiente', qualityOwner: '', qualityNotes: '', photos: [], photoFiles: [], photoUrls: [], guideName: '', guideUrl: '', guideDocument: null, needsResend: false, documents: { quotation: [], prescription: [], other: [] }
   },
   {
     id: 'PED-2026-0001', createdAt: '2026-11-15T12:00:00.000Z', patient: 'Paciente demo 06', institution: 'Clínica Demo Este', doctor: 'Dr. Ejemplo 2',
-    surgeryDate: '2026-11-18', surgeryTime: '14:00', status: 'interned', assemblyOwner: 'Almacén demo B', logisticsOwner: 'Logística demo B', orderNotes: '', guideCreated: 'Sí',
+    surgeryDate: '2026-11-18', surgeryTime: '14:00', status: 'interned', assemblyOwner: 'Almacén demo B', logisticsOwner: 'Logística demo B', orderNotes: '', guideCreated: 'Sí', guideOwner: 'Almacén demo B',
     sets: [{ name: 'Set intramedular', ready: true }],
     quality: 'Aprobado', qualityOwner: 'Almacén demo B', qualityNotes: '', photos: [], photoFiles: [], photoUrls: [], guideName: 'Guía firmada demo.pdf', guideUrl: '', guideDocument: null, needsResend: false, documents: { quotation: [], prescription: [], other: [] }
   }
@@ -46,6 +46,7 @@ const qualityStatus = document.querySelector('#quality-status');
 const qualityOwner = document.querySelector('#quality-owner');
 const qualityNotes = document.querySelector('#quality-notes');
 const guideCreated = document.querySelector('#guide-created');
+const guideOwner = document.querySelector('#guide-owner');
 const orderDialog = document.querySelector('#generate-order-dialog');
 const createOrderForm = document.querySelector('#create-order-form');
 const orderSetsList = document.querySelector('#order-sets-list');
@@ -130,6 +131,7 @@ function publishGeneratedOrders(deletedIds = []) {
     assemblyOwner: order.assemblyOwner,
     logisticsOwner: order.logisticsOwner,
     guideCreated: order.guideCreated,
+    guideOwner: order.guideOwner || '',
     quality: order.quality,
     qualityOwner: order.qualityOwner,
     qualityNotes: order.qualityNotes,
@@ -226,6 +228,7 @@ function syncSharedOrders(selectNewest = false) {
     order.assemblyOwner = saved.assemblyOwner || '';
     order.logisticsOwner = saved.logisticsOwner || '';
     order.guideCreated = saved.guideCreated || 'Pendiente';
+    order.guideOwner = saved.guideOwner || '';
     order.quality = saved.quality || 'Pendiente';
     order.qualityOwner = saved.qualityOwner || '';
     order.qualityNotes = saved.qualityNotes || '';
@@ -649,8 +652,9 @@ function renderAmendments(order) {
     status.textContent = amendmentStatusLabels[amendment.status] || 'Registrada';
     rightControls.append(status);
 
-    // Botón para eliminar la nota si se equivocaron
-    if (canRequestAmendments) {
+    // Bloquear/desactivar eliminación una vez que se haya subido la guía complementaria o finalizado la entrega
+    const hasGuideOrDelivered = Boolean(amendment.guideFileName) || amendment.status === 'delivered';
+    if (canRequestAmendments && !hasGuideOrDelivered) {
       const deleteNoteBtn = document.createElement('button');
       deleteNoteBtn.type = 'button';
       deleteNoteBtn.className = 'secondary-button';
@@ -935,6 +939,17 @@ function renderAmendments(order) {
         quality.add(new Option('Aprobado', 'Aprobado'));
         quality.value = amendment.qualityStatus || 'Pendiente';
         quality.addEventListener('change', () => { amendment.qualityStatus = quality.value; });
+
+        const qualityReviewerLabel = document.createElement('label');
+        qualityReviewerLabel.className = 'amendment-control-label';
+        qualityReviewerLabel.textContent = 'Responsable de revisión (Control de calidad)';
+        const qualityReviewerInput = document.createElement('input');
+        qualityReviewerInput.className = 'amendment-control-input';
+        qualityReviewerInput.type = 'text';
+        qualityReviewerInput.placeholder = 'Nombre de quien revisa (puede ser el mismo u otro)';
+        qualityReviewerInput.value = amendment.qualityBy || '';
+        qualityReviewerInput.addEventListener('input', () => { amendment.qualityBy = qualityReviewerInput.value; });
+
         const qualityNotes = document.createElement('textarea');
         qualityNotes.className = 'amendment-control-input';
         qualityNotes.placeholder = 'Observación de calidad (opcional)';
@@ -984,17 +999,23 @@ function renderAmendments(order) {
             quality.focus();
             return;
           }
-          amendment.qualityBy = amendment.preparedBy;
+          if (!qualityReviewerInput.value.trim()) {
+            preparationError.textContent = 'Indica el responsable de revisión de calidad.';
+            preparationError.hidden = false;
+            qualityReviewerInput.focus();
+            return;
+          }
+          amendment.qualityBy = qualityReviewerInput.value.trim();
           amendment.qualityAt = amendment.preparedAt;
           amendment.status = 'prepared';
-          addAmendmentHistory(amendment, 'Materiales marcados, fotografiados y aprobados en control de calidad', amendment.preparedBy, amendment.qualityNotes || '');
+          addAmendmentHistory(amendment, `Materiales marcados, fotografiados y aprobados en control de calidad por ${amendment.qualityBy}`, amendment.preparedBy, amendment.qualityNotes || '');
           publishGeneratedOrders();
           renderOrderList();
           renderDetail();
           showFeedback('Los materiales quedaron preparados para la entrega y su guía complementaria.');
         });
         controls.append(responsibleLabel, responsible, addMaterialLabel, addMaterialRow);
-        if (materials.length) controls.append(photosLabel, photosRow, qualityLabel, quality, qualityNotes, preparationError);
+        if (materials.length) controls.append(photosLabel, photosRow, qualityLabel, quality, qualityReviewerLabel, qualityReviewerInput, qualityNotes, preparationError);
         controls.append(resolveButton);
       } else if (amendment.status === 'prepared') {
         const responsible = document.createElement('input');
@@ -1081,6 +1102,7 @@ function renderDetail() {
   qualityOwner.value = order.qualityOwner;
   qualityNotes.value = order.qualityNotes;
   guideCreated.value = order.guideCreated;
+  if (guideOwner) guideOwner.value = order.guideOwner || '';
   syncQualityControls(order);
   const assemblyOwner = document.querySelector('#assembly-owner');
   const logisticsOwner = document.querySelector('#logistics-owner');
@@ -1116,11 +1138,13 @@ function syncQualityControls(order) {
   qualityOwner.disabled = !qualityReady;
   qualityNotes.disabled = !qualityReady;
   guideCreated.disabled = !canOperate || !isPreparationEditable(order);
+  if (guideOwner) guideOwner.disabled = !canOperate || !isPreparationEditable(order);
   if (order.status === 'cancelled') {
     qualityStatus.disabled = true;
     qualityOwner.disabled = true;
     qualityNotes.disabled = true;
     guideCreated.disabled = true;
+    if (guideOwner) guideOwner.disabled = true;
   }
 }
 
@@ -1301,7 +1325,8 @@ function renderOrderDocuments(order) {
   const guideList = document.querySelector('#detail-guide-docs');
   guideList.replaceChildren();
   const guideEntries = [
-    order.guideDocument && { label: `Guía elaborada · ${order.guideDocument.name}`, url: order.guideDocument.url },
+    order.guideDocument && { label: `Guía elaborada · ${order.guideDocument.name}${order.guideOwner ? ` (${order.guideOwner})` : ''}`, url: order.guideDocument.url },
+    !order.guideDocument && order.guideOwner && { label: `Guía generada por: ${order.guideOwner}`, url: '' },
     order.guideName && { label: `Guía firmada · ${order.guideName}`, url: order.guideUrl }
   ].filter(Boolean);
   if (!guideEntries.length) {
@@ -1507,6 +1532,14 @@ guideCreated.addEventListener('change', () => {
   renderProgress(order);
   updateActionButtons(order);
 });
+if (guideOwner) {
+  guideOwner.addEventListener('input', () => {
+    if (!canOperate) return;
+    const order = selectedOrder();
+    order.guideOwner = guideOwner.value;
+    renderOrderDocuments(order);
+  });
+}
 document.querySelector('#logistics-owner').addEventListener('change', (event) => {
   if (!canOperate) return;
   const order = selectedOrder();
@@ -1588,9 +1621,11 @@ document.querySelector('#save-progress').addEventListener('click', () => {
   order.quality = qualityStatus.value;
   order.qualityOwner = qualityOwner.value.trim();
   order.qualityNotes = qualityNotes.value.trim();
+  if (guideOwner) order.guideOwner = guideOwner.value.trim();
   order.assemblyOwner = document.querySelector('#assembly-owner').value.trim();
   order.logisticsOwner = document.querySelector('#logistics-owner').value;
   publishGeneratedOrders();
+  renderOrderDocuments(order);
   showFeedback('Avance registrado en la demostración. Los datos básicos del pedido también aparecen en el Cuadro de Salidas.');
   updateActionButtons(order);
 });
@@ -1601,6 +1636,7 @@ document.querySelector('#dispatch-order').addEventListener('click', () => {
   if (document.querySelector('#dispatch-order').disabled) return;
   const wasResend = Boolean(order.needsResend);
   order.assemblyOwner = document.querySelector('#assembly-owner').value.trim();
+  if (guideOwner) order.guideOwner = guideOwner.value.trim();
   order.logisticsOwner = document.querySelector('#logistics-owner').value;
   order.status = 'inTransit';
   order.needsResend = false;
@@ -1865,7 +1901,7 @@ createOrderForm.addEventListener('submit', async (event) => {
   const order = {
     id: orderCode, createdAt: new Date().toISOString(), fromGenerator: true, needsResend: false,
     patient, institution, doctor: doctor || '—', personaConsiguio, surgeryDate, surgeryTime,
-    status: 'approved', assemblyOwner: '', logisticsOwner: '', orderNotes, guideCreated: 'Pendiente',
+    status: 'approved', assemblyOwner: '', logisticsOwner: '', orderNotes, guideCreated: 'Pendiente', guideOwner: '',
     sets, quality: 'Pendiente', qualityOwner: '', qualityNotes: '', photos: [], photoFiles: [], photoUrls: [], guideName: '', guideUrl: '', guideDocument: null,
     documents: newDocuments
   };
